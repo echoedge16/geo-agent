@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoAgent · 地质监测智能助手</title>
+<style>
+  :root{
+    --ink:#17202a; --sub:#65727f; --line:#e4e9ef;
+    --accent:#1f5f8b; --bg:#f5f7fa; --card:#ffffff;
+    --tool:#0f7b6c; --warn:#b45309;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    height:100vh; display:flex; flex-direction:column;
+  }
+  header{
+    background:var(--card); border-bottom:1px solid var(--line);
+    padding:14px 22px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  }
+  header h1{font-size:16px; margin:0; font-weight:700; letter-spacing:.5px;}
+  header .sub{font-size:12px; color:var(--sub);}
+  .badge{
+    font-size:11.5px; padding:2px 9px; border-radius:99px; border:1px solid var(--line);
+    color:var(--sub); background:#f8fafc;
+  }
+  .badge.online{color:#0f7b6c; border-color:#bfe3dc; background:#f0faf7;}
+  .badge.offline{color:#b45309; border-color:#f3ddb5; background:#fdf7ec;}
+  main{flex:1; display:flex; min-height:0;}
+  .chat{flex:1.35; display:flex; flex-direction:column; min-width:0;}
+  .stream{flex:1; overflow-y:auto; padding:22px 24px;}
+  .msg{max-width:760px; margin:0 auto 16px;}
+  .msg .who{font-size:11.5px; color:var(--sub); margin-bottom:5px; letter-spacing:.5px;}
+  .bubble{
+    background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:13px 16px; font-size:13.5px; line-height:1.8; white-space:normal;
+  }
+  .msg.user .bubble{background:#eef5fb; border-color:#d8e7f4;}
+  .msg.user{display:flex; flex-direction:column; align-items:flex-end;}
+  .msg.user .who{align-self:flex-end;}
+  .bubble strong{color:#0d4c73;}
+  .bubble ul{margin:6px 0; padding-left:18px;}
+  .bubble li{margin:2px 0;}
+  .typing{color:var(--sub); font-size:12.5px;}
+  .composer{
+    border-top:1px solid var(--line); background:var(--card);
+    padding:12px 24px 16px;
+  }
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
+  .chip{
+    font-size:12px; padding:5px 11px; border-radius:99px; cursor:pointer;
+    border:1px solid var(--line); background:#fbfcfd; color:#3d4b59;
+  }
+  .chip:hover{border-color:#b9d3e6; background:#f2f8fd;}
+  .input-row{display:flex; gap:10px; max-width:820px; margin:0 auto;}
+  textarea{
+    flex:1; resize:none; height:46px; padding:12px 14px; font-size:13.5px;
+    border:1px solid var(--line); border-radius:9px; outline:none;
+    font-family:inherit; line-height:1.4;
+  }
+  textarea:focus{border-color:#9cc3de; box-shadow:0 0 0 3px rgba(31,95,139,.08);}
+  button{
+    padding:0 20px; border:none; border-radius:9px; background:var(--accent);
+    color:#fff; font-size:13.5px; cursor:pointer; height:46px;
+  }
+  button:disabled{opacity:.55; cursor:default;}
+  aside{
+    flex:1; max-width:400px; border-left:1px solid var(--line); background:var(--card);
+    display:flex; flex-direction:column; min-width:0;
+  }
+  aside .head{
+    padding:14px 16px 10px; font-size:12.5px; font-weight:700; color:var(--accent);
+    border-bottom:1px solid var(--line); letter-spacing:.5px;
+  }
+  .trace{flex:1; overflow-y:auto; padding:14px 16px; font-size:12px;}
+  .step{
+    border-left:2px solid var(--line); padding:7px 0 7px 12px; margin-bottom:6px;
+  }
+  .step.call{border-left-color:var(--tool);}
+  .step .name{font-weight:700; color:var(--tool); font-size:12px;}
+  .step .args{color:var(--sub); font-size:11.5px; word-break:break-all; margin-top:2px;}
+  .step .res{color:#3d4b59; font-size:11.5px; margin-top:2px;}
+  .step .ms{color:#98a4b1; font-size:11px; margin-left:6px;}
+  .trace-empty{color:#9aa6b2; font-size:12px; line-height:1.9;}
+  @media (max-width:900px){
+    aside{display:none;}
+    .stream{padding:16px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>GeoAgent</h1>
+  <span class="sub">地质监测智能助手 · 工具调用 + 知识库检索</span>
+  <span class="badge" id="mode">检测中…</span>
+</header>
+
+<main>
+  <section class="chat">
+    <div class="stream" id="stream">
+      <div class="msg bot">
+        <div class="who">GeoAgent</div>
+        <div class="bubble">
+          你好，我可以查站点风险、预警清单、传感器趋势，也能检索应急预案并派发巡检任务。<br>
+          试试问：<strong>现在哪个站最危险？</strong> / <strong>城西滑坡站为什么是红色预警？</strong>
+        </div>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="chips" id="chips">
+        <span class="chip">现在哪个站最危险？</span>
+        <span class="chip">红色预警有哪些？</span>
+        <span class="chip">城西滑坡站为什么是红色预警？</span>
+        <span class="chip">橙色预警怎么处置？</span>
+        <span class="chip">给云台山危岩体派一个紧急巡检</span>
+        <span class="chip">城西位移最近趋势如何？</span>
+      </div>
+      <div class="input-row">
+        <textarea id="input" placeholder="输入问题，Enter 发送 / Shift+Enter 换行"></textarea>
+        <button id="send">发送</button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="head">执行轨迹</div>
+    <div class="trace" id="trace">
+      <div class="trace-empty">发送问题后，这里会显示 Agent 每一步调用了哪个工具、传了什么参数、返回了什么。</div>
+    </div>
+  </aside>
+</main>
+
+<script>
+const streamEl = document.getElementById('stream');
+const traceEl = document.getElementById('trace');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const modeEl = document.getElementById('mode');
+
+fetch('/api/health').then(r => r.json()).then(d => {
+  modeEl.textContent = d.mode === 'online' ? '在线模式 · LLM 驱动' : '离线模式 · 规则路由';
+  modeEl.className = 'badge ' + d.mode;
+}).catch(() => { modeEl.textContent = '服务未连接'; });
+
+function esc(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function render(text){
+  let html = esc(text);
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const lines = html.split('\n');
+  let out = '', inList = false;
+  for (const line of lines){
+    if (/^\s*[-·]\s+/.test(line)){
+      if (!inList){ out += '<ul>'; inList = true; }
+      out += '<li>' + line.replace(/^\s*[-·]\s+/, '') + '</li>';
+    } else {
+      if (inList){ out += '</ul>'; inList = false; }
+      out += (line ? '<div>' + line + '</div>' : '');
+    }
+  }
+  if (inList) out += '</ul>';
+  return out;
+}
+
+function addMsg(who, text, cls){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + cls;
+  wrap.innerHTML = '<div class="who">' + who + '</div><div class="bubble"></div>';
+  wrap.querySelector('.bubble').innerHTML = render(text);
+  streamEl.appendChild(wrap);
+  streamEl.scrollTop = streamEl.scrollHeight;
+  return wrap.querySelector('.bubble');
+}
+
+function addStep(step){
+  const div = document.createElement('div');
+  div.className = 'step call';
+  const args = step.args && Object.keys(step.args).length
+    ? JSON.stringify(step.args, null, 0) : '{}';
+  div.innerHTML = '<div class="name">→ ' + step.tool + '</div>' +
+                  '<div class="args">' + esc(args) + '</div>';
+  traceEl.appendChild(div);
+  traceEl.scrollTop = traceEl.scrollHeight;
+  return div;
+}
+
+function finishStep(div, step){
+  const res = document.createElement('div');
+  res.className = 'res';
+  res.innerHTML = esc(step.preview || '') +
+    '<span class="ms">' + (step.elapsed_ms != null ? step.elapsed_ms + ' ms' : '') + '</span>';
+  div.appendChild(res);
+  traceEl.scrollTop = traceEl.scrollHeight;
+}
+
+let busy = false;
+
+function ask(text){
+  if (busy || !text.trim()) return;
+  busy = true;
+  sendBtn.disabled = true;
+  addMsg('你', text, 'user');
+  traceEl.innerHTML = '';
+  const bubble = addMsg('GeoAgent', '思考中…', 'bot');
+  bubble.classList.add('typing');
+
+  let answer = '';
+  let currentStep = null;
+  const es = new EventSource('/api/chat/stream?message=' + encodeURIComponent(text));
+
+  es.addEventListener('trace', e => {
+    const step = JSON.parse(e.data);
+    currentStep = addStep(step);
+    bubble.textContent = '正在调用 ' + step.tool + ' …';
+  });
+
+  es.addEventListener('delta', e => {
+    bubble.classList.remove('typing');
+    if (!answer) bubble.innerHTML = '';
+    answer += JSON.parse(e.data).text;
+    bubble.innerHTML = render(answer);
+    streamEl.scrollTop = streamEl.scrollHeight;
+  });
+
+  es.addEventListener('done', e => {
+    const info = JSON.parse(e.data);
+    if (!answer) bubble.textContent = '（无返回）';
+    const meta = document.createElement('div');
+    meta.style.cssText = 'font-size:11px;color:#98a4b1;margin-top:8px;';
+    meta.textContent = info.mode === 'online' ? '在线模式 · ' + info.elapsed_ms + ' ms'
+                                              : '离线模式 · ' + info.elapsed_ms + ' ms';
+    bubble.appendChild(meta);
+    es.close();
+    busy = false;
+    sendBtn.disabled = false;
+  });
+
+  es.onerror = () => {
+    es.close();
+    if (!answer) bubble.textContent = '请求失败，请确认服务已启动。';
+    busy = false;
+    sendBtn.disabled = false;
+  };
+}
+
+sendBtn.addEventListener('click', () => {
+  const v = inputEl.value;
+  inputEl.value = '';
+  ask(v);
+});
+
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    const v = inputEl.value;
+    inputEl.value = '';
+    ask(v);
+  }
+});
+
+document.getElementById('chips').addEventListener('click', e => {
+  if (e.target.classList.contains('chip')){
+    const v = e.target.textContent.trim();
+    inputEl.value = v;
+    ask(v);
+    inputEl.value = '';
+  }
+});
+</script>
+</body>
+</html>

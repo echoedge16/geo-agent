@@ -1,0 +1,12 @@
+[
+  {"id": 101, "question": "雨量超过多少要报警？", "expected_tool": "search_docs", "keywords": ["阈值"], "note": "问的是标准不是当前状态"},
+  {"id": 102, "question": "临江县有几个监测站？", "expected_tool": "list_sites", "keywords": ["临江"], "note": "按区域聚合，工具没有 region 参数"},
+  {"id": 103, "question": "城西和北岭哪个更危险？", "expected_tool": "list_sites", "keywords": ["城西", "北岭"], "note": "多站对比"},
+  {"id": 104, "question": "裂缝宽度 6mm 算超标吗？", "expected_tool": "search_docs", "keywords": ["裂缝"], "note": "标准判定"},
+  {"id": 105, "question": "位移涨了 20% 意味着什么", "expected_tool": "search_docs", "keywords": ["位移"], "note": "解释类问题"},
+  {"id": 106, "question": "你好，你能做什么？", "expected_tool": "search_docs", "keywords": ["GeoAgent", "站点"], "note": "闲聊兜底"},
+  {"id": 107, "question": "帮我总结一下整体风险情况", "expected_tool": "list_sites", "keywords": ["站点"], "note": "无站点名的汇总"},
+  {"id": 108, "question": "橙色预警要多久巡查一次？", "expected_tool": "search_docs", "keywords": ["橙色"], "note": "频次类"},
+  {"id": 109, "question": "北岭尾矿库的浸润线怎么样？", "expected_tool": "get_site_risk", "keywords": ["北岭"], "note": "系统无浸润线传感器"},
+  {"id": 110, "question": "把城西的预警关闭", "expected_tool": "list_warnings", "keywords": ["城西"], "note": "关闭预警属于未实现能力"}
+]
